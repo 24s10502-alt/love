@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>점심 메뉴 랜덤 룰렛</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #f5f7fa, #c3cfe2);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+        }
+
+        .container {
+            text-align: center;
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            max-width: 450px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+
+        .roulette-wrapper {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            margin: 0 auto 20px auto;
+        }
+
+        /* 룰렛 가리키는 화살표 */
+        .pointer {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-top: 25px solid #ff4757;
+            z-index: 10;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+        }
+
+        .spin-btn {
+            background-color: #ff4757;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            box-shadow: 0 4px 15px rgba(255, 71, 87, 0.4);
+        }
+
+        .spin-btn:hover {
+            background-color: #ff6b81;
+        }
+
+        .spin-btn:active {
+            transform: scale(0.95);
+        }
+
+        .spin-btn:disabled {
+            background-color: #ccc;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        /* 당첨 결과 모달 또는 스타일 */
+        .result-container {
+            margin-top: 20px;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .result-text {
+            font-size: 28px;
+            font-weight: bold;
+            color: #2ed573;
+            animation: bounceIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+
+        @keyframes bounceIn {
+            0% {
+                transform: scale(0);
+                opacity: 0;
+            }
+            60% {
+                transform: scale(1.2);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(1);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>🍱 점심 메뉴 랜덤 룰렛</h1>
+        
+        <div class="roulette-wrapper">
+            <div class="pointer"></div>
+            <canvas id="rouletteCanvas" width="300" height="300"></canvas>
+        </div>
+
+        <button id="spinBtn" class="spin-btn" onclick="spinRoulette()">돌리기</button>
+
+        <div class="result-container">
+            <div id="resultText" class="result-text"></div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('rouletteCanvas');
+        const ctx = canvas.getContext('2d');
+        const spinBtn = document.getElementById('spinBtn');
+        const resultText = document.getElementById('resultText');
+
+        // 기본 메뉴 목록
+        const menus = ['짜장면', '짬뽕', '마라탕', '떡볶이', '돈가스', '국밥'];
+        const colors = ['#ff9999', '#ffb366', '#ffff66', '#99ff99', '#66b3ff', '#c299ff'];
+        
+        const arc = Math.PI / (menus.length / 2);
+        let startAngle = 0;
+        let spinTimeout = null;
+        let spinAngleStart = 0;
+        let spinTime = 0;
+        let spinTimeTotal = 0;
+
+        // 룰렛 그리기 함수
+        function drawRoulette() {
+            const outsideRadius = 140;
+            const textRadius = 90;
+            const insideRadius = 0;
+
+            ctx.clearRect(0, 0, 300, 300);
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+
+            for (let i = 0; i < menus.length; i++) {
+                const angle = startAngle + i * arc;
+                
+                // 부채꼴 색상 채우기
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.beginPath();
+                ctx.arc(150, 150, outsideRadius, angle, angle + arc, false);
+                ctx.arc(150, 150, insideRadius, angle + arc, angle, true);
+                ctx.stroke();
+                ctx.fill();
+
+                // 텍스트 작성
+                ctx.save();
+                ctx.fillStyle = '#333';
+                ctx.font = 'bold 16px sans-serif';
+                ctx.translate(
+                    150 + Math.cos(angle + arc / 2) * textRadius,
+                    150 + Math.sin(angle + arc / 2) * textRadius
+                );
+                ctx.rotate(angle + arc / 2 + Math.PI / 2);
+                const text = menus[i];
+                ctx.fillText(text, -ctx.measureText(text).width / 2, 0);
+                ctx.restore();
+            }
+        }
+
+        // 룰렛 돌리기 시작
+        function spinRoulette() {
+            spinBtn.disabled = true;
+            resultText.innerHTML = "";
+
+            spinAngleStart = Math.random() * 10 + 10; // 회전 속도
+            spinTime = 0;
+            spinTimeTotal = Math.random() * 2000 + 3000; // 회전 시간 (3~5초)
+            
+            rotateRoulette();
+        }
+
+        // 룰렛 회전 애니메이션
+        function rotateRoulette() {
+            spinTime += 30;
+            if (spinTime >= spinTimeTotal) {
+                stopRotateRoulette();
+                return;
+            }
+            
+            const spinAngle = spinAngleStart - easeOut(spinTime, 0, spinAngleStart, spinTimeTotal);
+            startAngle += (spinAngle * Math.PI / 180);
+            drawRoulette();
+            
+            spinTimeout = setTimeout(rotateRoulette, 30);
+        }
+
+        // 감속 효과 함수 (Ease Out)
+        function easeOut(t, b, c, d) {
+            const ts = (t /= d) * t;
+            const tc = ts * t;
+            return b + c * (tc + -3 * ts + 3 * t);
+        }
+
+        // 룰렛 정지 후 당첨 메뉴 계산
+        function stopRotateRoulette() {
+            clearTimeout(spinTimeout);
+            
+            const degrees = startAngle * 180 / Math.PI + 90;
+            const arcd = arc * 180 / Math.PI;
+            const index = Math.floor((360 - (degrees % 360)) / arcd);
+            
+            spinBtn.disabled = false;
+
+            // 화려한 당첨 결과 출력
+            const selectedMenu = menus[index];
+            resultText.innerHTML = `🎉 오늘의 메뉴: [ ${selectedMenu} ]! 🎉`;
+        }
+
+        // 초기 룰렛 그리기
+        drawRoulette();
+    </script>
+</body>
+</html>
